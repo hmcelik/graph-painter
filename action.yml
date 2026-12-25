@@ -1,0 +1,12 @@
+name: Graph Painter
+description: Paint a drawing from Graph Painter on your GitHub contribution graph.
+inputs:
+  token:
+    description: Token used to read your public contributions and answer the issue.
+    default: ${{ github.token }}
+  drawing:
+    description: Drawing code. Leave empty to read it from the issue that started the run.
+    default: ""
+runs:
+  using: node24
+  main: action/index.js

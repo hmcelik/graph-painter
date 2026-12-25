@@ -1,0 +1,12 @@
+{
+  "name": "graph-painter",
+  "version": "0.1.0",
+  "description": "Paint pixel art on your GitHub contribution graph: draw, upload, preview, publish.",
+  "type": "module",
+  "bin": { "graph-painter": "bin/graph-painter.js" },
+  "files": ["bin", "src", "web"],
+  "scripts": { "start": "node bin/graph-painter.js", "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "keywords": ["github", "contribution-graph", "pixel-art"],
+  "license": "MIT"
+}
