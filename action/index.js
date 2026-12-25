@@ -44,11 +44,9 @@ if (issue && issue.user.id !== owner.id) {
     let job;
     try { job = decodeJob(issue ? issue.body : env.INPUT_DRAWING); } catch (e) { throw new PaintError(e.message); }
     const existing = await contributions(owner.login, job.range);
-    const { added, erased } = await paint({ cwd: env.GITHUB_WORKSPACE, owner: owner.login, ownerId: owner.id, job, existing });
+    const added = await paint({ cwd: env.GITHUB_WORKSPACE, owner: owner.login, ownerId: owner.id, job, existing });
     const year = job.range.year, profile = `https://github.com/${owner.login}${year ? `?tab=overview&from=${year}-01-01&to=${year}-12-31` : ""}`;
-    const count = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
-    const done = [added && `added ${count(added, "commit")}`, erased && `erased or redrew ${count(erased, "earlier pixel")}`].filter(Boolean).join(" and ");
-    await say(done ? `Painted: ${done}. [See it on your profile](${profile}). Your graph can take a few minutes to update.` : "This drawing is already on your graph, so nothing changed.");
+    await say(added ? `Painted: added ${added.toLocaleString("en")} commit${added === 1 ? "" : "s"}. [See it on your profile](${profile}). Your graph can take a few minutes to update.` : "This drawing is already on your graph, so nothing changed.");
     if (issue) await request("PATCH", `${api}/repos/${env.GITHUB_REPOSITORY}/issues/${issue.number}`, { state: "closed" });
   } catch (e) {
     if (!(e instanceof PaintError)) console.error(e, e.stderr || "");

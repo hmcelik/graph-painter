@@ -29,6 +29,12 @@ button.primary:hover:not(:disabled) { background: #a51f4a; }
 input[type=radio], input[type=checkbox], input[type=range] { accent-color: var(--thread); }
 a { color: #a51f4a; }
 
+.steps { margin-bottom: 20px; }
+.steps ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 28px; margin: 10px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { counter-increment: step; }
+.steps strong { display: block; }
+.steps strong::before { content: counter(step) ". "; color: var(--thread); }
+
 .sheet { background: var(--sheet); border: 1px solid var(--rule); padding: 16px clamp(10px, 2vw, 24px); }
 .tools { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-bottom: 16px; }
 .group { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -96,4 +102,6 @@ dialog { border: 1px solid var(--ink); border-radius: 8px; padding: 24px; max-wi
 dialog p { margin: 10px 0; }
 dialog::backdrop { background: rgb(28 44 76 / .5); }
 body.dropping .sheet { outline: 3px dashed var(--thread); outline-offset: 4px; }
+@media (max-width: 1000px) { .steps ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .steps ol { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) { .columns { grid-template-columns: minmax(0, 1fr); } header p { margin-left: 0; width: 100%; } }

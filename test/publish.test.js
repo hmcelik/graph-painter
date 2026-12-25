@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import * as C from "../web/core.js";
-import { artRepos, publish } from "../src/github.js";
+import { artRepos, publish, recount } from "../src/github.js";
 import { createServer } from "../src/server.js";
 
 const skip = process.platform === "win32" && "uses a shell script as the fake gh";
@@ -23,6 +23,9 @@ case "$*" in
   --version) echo gh ;;
   "api user --jq .login") echo tester ;;
   "api user") echo '{"login":"tester","id":42}' ;;
+  "api -X PATCH repos/tester/new-art -f default_branch="*) [ -e '${dir}/stuck' ] && [ "\${6}" = default_branch=main ] && exit 1; echo "\${6#*=}" > '${dir}/default' ;;
+  *contributionsCollection*) n=5; grep -q recount '${dir}/default' 2>/dev/null && n=0
+    echo "{\\"data\\":{\\"viewer\\":{\\"contributionsCollection\\":{\\"contributionCalendar\\":{\\"weeks\\":[{\\"contributionDays\\":[{\\"date\\":\\"2025-03-02\\",\\"contributionCount\\":$n},{\\"date\\":\\"2025-04-01\\",\\"contributionCount\\":$n},{\\"date\\":\\"2025-03-01\\",\\"contributionCount\\":$n}]}]}}}}}" ;;
   "api repos/tester/taken") echo '{}' ;;
   "api repos/tester/"*) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
   "api user/repos "*) git init -q --bare '${dir}/remote.git'; echo '{"clone_url":"${dir}/remote.git","html_url":"https://example.test/new-art"}' ;;
@@ -76,7 +79,11 @@ test("erases days and leaves the rest", { skip }, async () => {
   const remote = path.join(dir, "remote.git");
   const count = (d) => git(remote, "log", "main", "--format=%ad", "--date=short").split("\n").filter((x) => x === d).length;
   listRepos();
-  await publish({ ...body, existing: true, days: [["2025-03-02", 1], ["2025-04-01", 2]], erase: ["2025-03-02"] });
+  const done = await publish({ ...body, existing: true, days: [["2025-03-02", 1], ["2025-04-01", 2]], erase: ["2025-03-02"] });
+  assert.equal(done.recounted, true);
+  assert.match(readFileSync(path.join(dir, "calls"), "utf8"), /default_branch=graph-painter-recount\n[^]*default_branch=main\n/);
+  assert.equal(readFileSync(path.join(dir, "default"), "utf8").trim(), "main");
+  assert.ok(!git(remote, "branch", "--list").includes("recount"));
   assert.deepEqual(["2025-03-01", "2025-03-02", "2025-04-01", "2024-05-05"].map(count), [2, 1, 2, 4]);
   await publish({ ...body, existing: true, days: [], erase: ["2025-04-01"] });
   assert.equal(git(remote, "rev-list", "--count", "main"), "7");
@@ -85,6 +92,14 @@ test("erases days and leaves the rest", { skip }, async () => {
   await assert.rejects(publish({ ...body, existing: true, days: [], erase: ["2020-01-01"] }), /changed since/);
   await assert.rejects(publish({ ...body, existing: true, days: [], erase: ["--x"] }), /Invalid days/);
   assert.equal(git(remote, "rev-parse", "main"), head);
+});
+test("says what to do if the default branch can't be switched back", { skip }, async () => {
+  writeFileSync(path.join(dir, "stuck"), "");
+  const work = path.join(dir, "remote.git");
+  await assert.rejects(recount({ login: "tester", name: "new-art", url: path.join(dir, "remote"), dir: work, day: "2025-03-01", readme: "x", wait: 1 }), /change the default branch to main/);
+  rmSync(path.join(dir, "stuck"));
+  rmSync(path.join(dir, "default"));
+  git(work, "branch", "-D", "graph-painter-recount");
 });
 test("can erase everything and then draw again", { skip }, async () => {
   const remote = path.join(dir, "remote.git");

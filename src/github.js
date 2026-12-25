@@ -93,10 +93,41 @@ export async function artRepos() {
   }
 }
 
-/** One placeholder commit for a fully erased repository. Its address belongs to nobody, so it isn't a contribution. */
-function blank(readme) {
+/** One placeholder commit without art. Its address belongs to nobody, so it isn't a contribution. */
+function blank(readme, branch = "main") {
   const who = `Graph Painter <graph-painter@localhost> ${Math.floor(Date.now() / 1000)} +0000`;
-  return `commit refs/heads/main\nauthor ${who}\ncommitter ${who}\ndata 6\nempty\nM 100644 inline README.md\ndata ${Buffer.byteLength(readme)}\n${readme}\n`;
+  return `commit refs/heads/${branch}\nauthor ${who}\ncommitter ${who}\ndata 6\nempty\nM 100644 inline README.md\ndata ${Buffer.byteLength(readme)}\n${readme}\n`;
+}
+const SPARE = "graph-painter-recount";
+/**
+ * GitHub keeps counting commits that a force push removed. It recounts a repository when its default
+ * branch changes, so switch to a branch without art for up to a minute, and switch back. The recount
+ * runs in the background and can finish a few minutes later.
+ */
+export async function recount({ login, name, url, dir, day, readme, wait = 3000, tries = 20 }) {
+  const useBranch = (branch) => run("gh", ["api", "-X", "PATCH", `repos/${login}/${name}`, "-f", `default_branch=${branch}`]);
+  const count = async () => (await contributions(day, day)).days[day] || 0;
+  const pause = () => new Promise((r) => setTimeout(r, wait));
+  const before = await count();
+  await run("git", ["-C", dir, "fast-import", "--quiet", "--force"], { input: blank(readme, SPARE) });
+  await run("git", ["-C", dir, ...AUTH, "push", "-q", "--force", `${url}.git`, `refs/heads/${SPARE}:refs/heads/${SPARE}`]);
+  let dropped = false;
+  try {
+    await useBranch(SPARE);
+    for (let i = 0; i < tries && !dropped; i++) {
+      await pause();
+      dropped = await count().then((n) => n < before, () => false);
+    }
+  } finally {
+    // Leaving the spare branch as the default would hide the drawing, so try hard to switch back.
+    for (let i = 0; ; i++) {
+      try { await useBranch("main"); break; } catch {
+        if (i === 4) throw new UserError(`The pixels were erased, but ${name} is still on the wrong branch, which hides its drawings. On GitHub, open the repository's Settings and change the default branch to main.`);
+        await pause();
+      }
+    }
+  }
+  await run("git", ["-C", dir, ...AUTH, "push", "-q", `${url}.git`, `:refs/heads/${SPARE}`]).catch(() => {}); // Harmless if it stays.
 }
 /**
  * Change an existing Graph Painter repository. Adding pixels adds commits. Erasing rebuilds the
@@ -122,6 +153,10 @@ async function change(name, days, erase, user) {
       await run("git", ["init", "-q", "--bare", fresh]);
       await run("git", ["-C", fresh, "fast-import", "--quiet"], { input: total.length ? fastImport(total, user, readme) : blank(readme) });
       await run("git", ["-C", fresh, ...AUTH, "push", "-q", `--force-with-lease=refs/heads/main:${head}`, `${repo.url}.git`, "refs/heads/main:refs/heads/main"]);
+      let recounted = false;
+      try { await recount({ login: user.login, name, url: repo.url, dir: fresh, day: erase[0], readme }); recounted = true; }
+      catch (e) { if (e instanceof UserError && e.message.startsWith("The pixels")) throw e; }
+      return { url: repo.url, login: user.login, repo: name, recounted };
     } else {
       await run("git", ["-C", old, "fast-import", "--quiet"], { input: fastImport(days, user, readme, "refs/heads/main^0") });
       await run("git", ["-C", old, ...AUTH, "push", "-q", `${repo.url}.git`, "refs/heads/main:refs/heads/main"]);

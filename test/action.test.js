@@ -70,37 +70,20 @@ test("sending the same drawing twice changes nothing", async () => {
   assert.match(r.reply, /already on your graph/);
   assert.equal(git(remote, "rev-parse", "main"), head);
 });
-test("adds, then erases, without touching the workflow's commit", async () => {
-  const before = saved(), base = git(remote, "rev-list", "--max-parents=0", "main");
-  const added = await run(job({ art: place(20) }));
-  for (const [d, n] of Object.entries(before)) assert.equal(added.days[d], n);
-  assert.ok(Object.keys(added.days).length > Object.keys(before).length);
-  const gone = Object.keys(before);
-  const r = await run(job({ erase: gone }));
-  assert.equal(r.code, 0);
-  assert.match(r.reply, /erased or redrew 10 earlier pixels/);
-  assert.ok(gone.every((d) => !r.days[d]));
-  assert.equal(Object.keys(r.days).length, 9);
-  assert.equal(git(remote, "rev-list", "--max-parents=0", "main"), base);
-  assert.equal(git(remote, "log", `${base}..main`, "--format=%H", "--", ".github"), "");
+test("adds to an earlier drawing without touching anything else", async () => {
+  const before = saved(), head = git(remote, "rev-parse", "main");
+  const r = await run(job({ art: place(20) }));
+  for (const [d, n] of Object.entries(before)) assert.equal(r.days[d], n);
+  assert.equal(Object.keys(r.days).length, Object.keys(before).length + 9);
+  git(remote, "merge-base", "--is-ancestor", head, "main");
+  assert.equal(git(remote, "log", `${head}..main`, "--format=%H", "--", ".github"), "");
   git(remote, "fsck", "--strict");
 });
-test("erasing everything returns to the empty template, and it can paint again", async () => {
-  const r = await run(job({ erase: Object.keys(saved()) }));
-  assert.equal(r.code, 0);
-  assert.deepEqual(r.days, {});
-  assert.equal(git(remote, "rev-list", "--count", "main"), "1");
-  assert.equal(Object.keys((await run(job({ art: place(5) }))).days).length, 9);
-});
-test("won't erase pixels underneath someone's own commit", async () => {
-  const work = path.join(dir, "own");
-  git(dir, "clone", "-q", remote, work);
-  git(work, "commit", "-q", "--allow-empty", "-m", "My change");
-  git(work, "push", "-q");
+test("refuses to erase", async () => {
   const head = git(remote, "rev-parse", "main");
   const r = await run(job({ erase: Object.keys(saved()) }));
   assert.equal(r.code, 1);
-  assert.match(r.reply, /can't be erased safely/);
+  assert.match(r.reply, /Erasing doesn't work from the site/);
   assert.equal(git(remote, "rev-parse", "main"), head);
 });
 test("ignores strangers, organizations and damaged codes", async () => {

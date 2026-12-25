@@ -82,7 +82,11 @@ const isPast = (x, y) => Boolean(pastArt[y][x]) && !erased.has(isoAt(x, y));
 const shown = (x, y) => art[y][x] || (isPast(x, y) ? pastArt[y][x] : noise[isoAt(x, y)] ? plan.levels[y][x] : 0);
 function put(x, y, s) {
   if (!C.isOpen(range, x, y)) return;
-  if (isPast(x, y)) erased.add(isoAt(x, y));
+  if (isPast(x, y)) {
+    // Only the local app can erase. The site can still make an earlier pixel darker.
+    if (local) erased.add(isoAt(x, y));
+    else if (s && s <= pastArt[y][x]) return;
+  }
   delete noise[isoAt(x, y)];
   art[y][x] = s;
 }
@@ -137,7 +141,7 @@ function endStamp() { stamp = null; $("placing").hidden = true; hintDefault(); r
 function hintDefault() {
   $("hint").textContent = range.year ? "Drag to paint. Dots mark real contributions, and squares with a white center are earlier drawings."
     : "Drag to paint. This view is what visitors see first, but the drawing slides left every week. Choose a year to keep it still.";
-  if (!local) $("hint").textContent = $("hint").textContent.replace("Dots mark real contributions, and squares", "Squares");
+  if (!local) $("hint").textContent = $("hint").textContent.replace("Dots mark real contributions, and squares with a white center are earlier drawings.", "Squares with a white center are already on your graph, and can only get darker here.");
 }
 
 /* ---------- Canvas ---------- */
@@ -215,7 +219,7 @@ function render() {
   $("grid").dataset.mode = tool;
   $("undo").disabled = !undo.length;
   $("redo").disabled = !redo.length;
-  $("lift-field").hidden = !pastArt.some((r, y) => r.some((v, x) => v && isPast(x, y)));
+  $("lift-field").hidden = !local || !pastArt.some((r, y) => r.some((v, x) => v && isPast(x, y)));
   const empty = !bounds();
   noteFree();
   for (const id of ["center", "flip", "clear", "save", "share"]) $(id).disabled = id === "clear" ? empty && !scattered.length : empty;
@@ -600,7 +604,7 @@ $("confirm").onclose = async () => {
   publishing = true;
   const old = $("target").value, name = old || $("repo").value, sent = plan.days, gone = [...erased], hidden = isPrivate();
   $("go").textContent = "Publishing…";
-  result("");
+  result(gone.length ? "Erasing takes about a minute. Keep this page open." : "");
   render();
   try {
     const done = await api("publish", { method: "POST", body: JSON.stringify({
@@ -618,7 +622,7 @@ $("confirm").onclose = async () => {
     redo = [];
     save();
     const q = range.year ? `?tab=overview&from=${range.year}-01-01&to=${range.year}-12-31` : "";
-    result(["Published. ", link("See it on your profile", `https://github.com/${done.login}${q}`), " or ", link("open the repository", done.url), ". Your graph can take a few minutes to update."]);
+    result(["Published. ", link("See it on your profile", `https://github.com/${done.login}${q}`), " or ", link("open the repository", done.url), gone.length && !done.recounted ? ". GitHub couldn’t be asked to recount your graph, so erased pixels may stay on it." : gone.length ? ". GitHub is recounting your graph, so the drawing can disappear for a few minutes." : ". Your graph can take a few minutes to update."]);
   } catch (err) { result(err.message, true); }
   publishing = false;
   $("go").textContent = "Publish to GitHub";
@@ -652,17 +656,17 @@ function hostedTarget() {
 function send() {
   try {
     const { login, repo } = hostedTarget();
-    if (plan.total || !erased.size) C.checkDays(plan.days);
+    C.checkDays(plan.days);
     const choice = document.querySelector("[name=strength]:checked").value;
-    const code = C.encodeJob({ range, art, scattered: Object.fromEntries(noiseDays()), erase: [...erased], strength: choice === "custom" ? customBusiest() : choice });
+    const code = C.encodeJob({ range, art, scattered: Object.fromEntries(noiseDays()), strength: choice === "custom" ? customBusiest() : choice });
     const url = `https://github.com/${login}/${repo}/issues/new?${new URLSearchParams({
       title: `Paint ${range.year || "the last 12 months"}`,
       body: `Create this issue to paint the drawing. Leave the code below as it is.\n\n\`\`\`\n${code}\n\`\`\``,
     })}`;
     if (url.length > 7500) throw new Error("This drawing is too detailed to send. Use fewer days of random activity, or download the script.");
     window.open(url, "_blank", "noopener");
-    result(["In the GitHub tab, choose Create. Your repository then paints the drawing, replies with the result and closes the issue. ",
-      link("Open it again", url), ". If GitHub shows a missing page, create your art repository first and check both names."]);
+    result(["One step left: in the GitHub tab, press the green Create button. Your graph updates in a few minutes. ",
+      link("Open the tab again", url), ". If GitHub shows a “page not found” error, do step 2 first and check your username and repository name."]);
   } catch (e) { result(e.message, true); }
 }
 $("load").onclick = async () => {
@@ -676,19 +680,20 @@ $("load").onclick = async () => {
     const { days } = await res.json().catch(() => ({}));
     if (!days || !Object.entries(days).every(([d, n]) => /^\d{4}-\d\d-\d\d$/.test(d) && Number.isInteger(n) && n > 0)) throw new Error("The saved drawing in that repository is damaged.");
     setRepos([{ name: repo, private: false, days }]);
-    restoreErased();
     const years = [...new Set(Object.keys(days).map((d) => d.slice(0, 4)))].sort();
     result(`Loaded. This repository has drawings in ${years.join(", ") || "no years yet"}.`);
   } catch (e) { result(e.message, true); }
 };
 if (!local) for (const id of ["login", "repo"]) $(id).addEventListener("input", () => {
-  $("create").href = createLink();
+  setCreate();
   if (repos.length) setRepos([]);
 });
+const setCreate = () => document.querySelectorAll(".create").forEach((a) => { a.href = createLink(); });
 const createLink = () => `https://github.com/new?${new URLSearchParams({
   template_owner: C.TEMPLATE.owner, template_name: C.TEMPLATE.name, name: $("repo").value.trim() || "my-graph-art", visibility: "public",
 })}`;
 function restoreErased() {
+  if (!local) return;
   try {
     const last = JSON.parse(store.get("erased"));
     if (last.repo && last.repo === $("target").value && last.year === range.year) {
@@ -701,13 +706,13 @@ function restoreErased() {
 async function start() {
   if (!local) {
     $("login-field").hidden = $("busiest-field").hidden = false;
-    $("hosted").hidden = false;
+    $("hosted").hidden = $("steps").hidden = false;
     $("vis-field").hidden = true;
     $("go").textContent = "Send to GitHub";
     $("login").value = store.get("login") || "";
     $("repo").value = store.get("repo") || $("repo").value;
     $("repo-field").firstChild.textContent = "Art repository name ";
-    $("create").href = createLink();
+    setCreate();
     $("setup").hidden = false;
     $("setup").textContent = "Your drawing is painted by a repository on your own account. This site never signs in to GitHub or sees your password. Final commit counts can differ from the preview, because GitHub checks your real contributions when it paints.";
   }

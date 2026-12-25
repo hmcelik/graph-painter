@@ -12,9 +12,20 @@ Paint pixel art on your GitHub contribution graph. Draw it, preview it over your
 ...44.44...     .44..44..44.   ...4...
 ```
 
-## Start
+## Use it in your browser
 
-You need [Node.js](https://nodejs.org) 20 or newer, git, and the [GitHub CLI](https://cli.github.com) signed in with `gh auth login`.
+Nothing to install. You need a GitHub account.
+
+1. Open [Graph Painter](https://hmcelik.github.io/graph-painter/), choose a year and draw something.
+2. Follow **Create your art repository**, keep the settings as they are and press **Create repository**. You only do this once.
+3. Back on the site, type your GitHub username and press **Send to GitHub**.
+4. A GitHub tab opens with everything filled in. Press **Create**. The drawing appears on your profile in a few minutes.
+
+To add more later, press **Load earlier drawing** first. The site can't erase; the local app can.
+
+## Use it on your computer
+
+The local app publishes in one click, shows your real contributions while you draw, and can erase. You need [Node.js](https://nodejs.org) 20 or newer, git, and the [GitHub CLI](https://cli.github.com) signed in with `gh auth login`.
 
 ```bash
 npx github:hmcelik/graph-painter
@@ -27,7 +38,7 @@ It opens in your browser and runs only on your computer.
 - **Paint** with four shades, fill, move, flip, center, undo and redo.
 - **Add** ready-made sprites, text, images (PNG, JPEG, SVG and more) or `.txt` drawings.
 - **Preview** the result in GitHub's light or dark theme, on top of your real contributions, with the commit count of every square.
-- **Edit earlier drawings**: erase their pixels, or pick them up to move and redraw.
+- **Edit earlier drawings** (local app): erase their pixels, or pick them up to move and redraw.
 - **Choose a year**, or the last 12 months.
 - **Random activity** spreads the number of commits you choose over the number of days you choose. Spread again until you like it. Saved drawings and share links leave it out.
 - **Publish** to a new repository, or keep adding drawings to the same one. You can also download a script that makes a new one.
@@ -51,7 +62,7 @@ Good to know:
 - Real activity stays visible around the drawing. Quiet years look cleanest.
 - Art on the last 12 months slides left every week. Art on a calendar year stays put.
 - One drawing can use up to 20,000 commits.
-- Erasing earlier pixels rewrites the art repository's history. GitHub decides when they leave your graph.
+- Erasing earlier pixels rewrites the art repository's history. GitHub would keep counting the old commits, so the app briefly switches the repository's default branch, which makes GitHub recount. The repository's drawings can disappear from your graph for a few minutes while it does.
 - **To remove drawings**, delete their repository. Your real contributions aren't affected.
 
 ## Privacy and safety
