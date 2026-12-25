@@ -159,3 +159,10 @@ test("images become trimmed pixel art", () => {
   const wide = C.imageToArt(picture(500, 10, () => [0, 0, 0, 255]), 500, 10);
   assert.equal(C.artWidth(wide), 53);
 });
+test("warns only about years before the account existed", () => {
+  assert.match(C.yearWarning(2008, 2022, 2026), /joined GitHub in 2022.*every year from 2008 on/);
+  assert.equal(C.yearWarning(2022, 2022, 2026), "");
+  assert.equal(C.yearWarning(null, 2022, 2026), "");
+  assert.match(C.yearWarning(2008, null, 2026), /^If you joined GitHub after 2008/);
+  assert.equal(C.yearWarning(2026, null, 2026), "");
+});

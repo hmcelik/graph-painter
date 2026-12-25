@@ -433,3 +433,13 @@ export function imageToArt(data, w, h, { rows = 7, maxWidth = 53, invert = false
 export function pushTips(ids, size = 900) {
   return ids.filter((_, i) => (i + 1) % size === 0 || i === ids.length - 1);
 }
+
+/**
+ * GitHub lists every year back to the oldest one it has seen, and may keep them after the art is gone.
+ * `joined` is the year the account was created, or null if unknown. Returns "" when there's no concern.
+ */
+export function yearWarning(year, joined, now = new Date().getUTCFullYear()) {
+  if (!year || year >= (joined ?? now)) return "";
+  const who = joined ? `You joined GitHub in ${joined}. Painting ${year}` : `If you joined GitHub after ${year}, painting it`;
+  return `${who} adds every year from ${year} on to your profile, and those years may stay there even if you delete the drawing.`;
+}

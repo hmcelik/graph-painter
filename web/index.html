@@ -150,12 +150,13 @@
   </div>
 </main>
 
-<dialog id="confirm">
-  <h2>Publish this drawing?</h2>
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Publish this drawing?</h2>
+  <p id="confirm-year" class="setup"></p>
   <p id="confirm-text"></p>
   <p id="confirm-undo"></p>
   <form method="dialog" class="row">
-    <button value="yes" class="primary">Publish to GitHub</button>
+    <button value="yes" class="primary" id="confirm-yes">Publish to GitHub</button>
     <button value="no" autofocus>Keep editing</button>
   </form>
 </dialog>

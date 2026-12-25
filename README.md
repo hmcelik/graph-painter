@@ -63,6 +63,7 @@ Good to know:
 - Art on the last 12 months slides left every week. Art on a calendar year stays put.
 - One drawing can use up to 20,000 commits.
 - Erasing earlier pixels rewrites the art repository's history. GitHub would keep counting the old commits, so the app briefly switches the repository's default branch, which makes GitHub recount. The repository's drawings can disappear from your graph for a few minutes while it does.
+- Painting a year before you joined GitHub adds every year since then to your profile, and those years may stay after you delete the drawing. The app warns you first.
 - **To remove drawings**, delete their repository. Your real contributions aren't affected.
 
 ## Privacy and safety

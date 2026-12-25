@@ -28,7 +28,7 @@ export async function status() {
   if (gh) {
     try {
       const u = JSON.parse(await run("gh", ["api", "user"]));
-      user = { login: u.login, id: u.id };
+      user = { login: u.login, id: u.id, joined: Number(u.created_at?.slice(0, 4)) || null };
     } catch { /* Signed out or offline: the app explains what to do. */ }
   }
   return { git, gh, user };

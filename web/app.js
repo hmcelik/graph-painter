@@ -586,6 +586,10 @@ function link(text, href) {
   a.textContent = text; a.href = href; a.target = "_blank"; a.rel = "noopener";
   return a;
 }
+function showYearWarning(text) {
+  $("confirm-year").textContent = text;
+  $("confirm-year").hidden = !text;
+}
 $("publish").onsubmit = async (e) => {
   e.preventDefault();
   if ($("go").disabled) return;
@@ -596,11 +600,13 @@ $("publish").onsubmit = async (e) => {
   $("confirm-undo").textContent = old ? `To remove it later, delete ${old} on GitHub. That removes every drawing in it.` : "To remove it later, delete the repository on GitHub.";
   $("confirm-text").textContent = `This ${old ? `uses your repository ${user.login}/${old}` : `creates the ${isPrivate() ? "private" : "public"} repository ${user.login}/${$("repo").value}`} ${plan.total ? `and adds ${plural(plan.total, "commit")} to your graph for ${when}` : `for ${when}`}.`
     + (erased.size ? ` It also permanently deletes the commits behind ${plural(erased.size, "earlier pixel")} by rewriting that repository's history.` : "");
+  showYearWarning(plan.total ? C.yearWarning(range.year, user.joined) : "");
   $("confirm").returnValue = "no";
   $("confirm").showModal();
 };
 $("confirm").onclose = async () => {
   if ($("confirm").returnValue !== "yes") return;
+  if (!local) return openIssue();
   publishing = true;
   const old = $("target").value, name = old || $("repo").value, sent = plan.days, gone = [...erased], hidden = isPrivate();
   $("go").textContent = "Publishing…";
@@ -639,10 +645,11 @@ $("script").onclick = async () => {
       if (res.status === 404) throw new Error(`There's no GitHub user called ${login}.`);
       if (!res.ok) throw new Error("GitHub is limiting lookups right now. Try again in an hour.");
       const u = await res.json();
-      who = { login: u.login, id: u.id };
+      who = { login: u.login, id: u.id, joined: Number(u.created_at?.slice(0, 4)) || null };
     }
     download(`${repo}.sh`, C.shellScript(days, who, repo, isPrivate(), C.readmeFor(days)));
-    result(`Downloaded. Open a terminal in your downloads folder and run: sh ${repo}.sh`);
+    const warning = C.yearWarning(range.year, who.joined);
+    result(`${warning ? `${warning} ` : ""}Downloaded. Open a terminal in your downloads folder and run: sh ${repo}.sh`);
   } catch (err) { result(err.message, true); }
 };
 
@@ -653,7 +660,21 @@ function hostedTarget() {
   store.set("repo", repo);
   return { login, repo };
 }
-function send() {
+/** The year an account was created, or null if GitHub won't say. */
+const joinYears = new Map();
+function joinYear(login) {
+  const key = login.toLowerCase();
+  if (!joinYears.has(key)) joinYears.set(key, fetch(`https://api.github.com/users/${login}`, { signal: AbortSignal.timeout(4000) })
+    .then((r) => (r.ok ? r.json() : {})).then((u) => Number(u.created_at?.slice(0, 4)) || null)
+    .catch(() => null).then((y) => { if (!y) joinYears.delete(key); return y; }));
+  return joinYears.get(key);
+}
+// Look it up early: browsers may block the new tab if sending has to wait for the answer.
+$("login").addEventListener("change", () => {
+  if (!local) try { joinYear(C.checkLogin($("login").value.trim())); } catch { /* Sending explains what's wrong. */ }
+});
+let issueUrl = "";
+async function send() {
   try {
     const { login, repo } = hostedTarget();
     C.checkDays(plan.days);
@@ -664,10 +685,23 @@ function send() {
       body: `Create this issue to paint the drawing. Leave the code below as it is.\n\n\`\`\`\n${code}\n\`\`\``,
     })}`;
     if (url.length > 7500) throw new Error("This drawing is too detailed to send. Use fewer days of random activity, or download the script.");
-    window.open(url, "_blank", "noopener");
-    result(["One step left: in the GitHub tab, press the green Create button. Your graph updates in a few minutes. ",
-      link("Open the tab again", url), ". If GitHub shows a “page not found” error, do step 2 first and check your username and repository name."]);
+    issueUrl = url;
+    const past = range.year && range.year < new Date().getUTCFullYear();
+    const warning = past ? C.yearWarning(range.year, await joinYear(login)) : "";
+    if (!warning) return openIssue();
+    showYearWarning(warning);
+    $("confirm-title").textContent = `Paint ${range.year}?`;
+    $("confirm-text").textContent = "To avoid this, choose a year since you joined.";
+    $("confirm-undo").textContent = "";
+    $("confirm-yes").textContent = "Send to GitHub";
+    $("confirm").returnValue = "no";
+    $("confirm").showModal();
   } catch (e) { result(e.message, true); }
+}
+function openIssue() {
+  window.open(issueUrl, "_blank", "noopener");
+  result(["One step left: in the GitHub tab, press the green Create button. Your graph updates in a few minutes. ",
+    link("Open the tab again", issueUrl), ". If GitHub shows a “page not found” error, do step 2 first and check your username and repository name."]);
 }
 $("load").onclick = async () => {
   try {
