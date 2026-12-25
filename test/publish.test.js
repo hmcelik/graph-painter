@@ -75,6 +75,16 @@ test("finds and adds to an earlier art repository", { skip }, async () => {
   assert.match(git(remote, "show", "main:README.md"), /## 2024[^]*## 2025/);
   git(remote, "fsck", "--strict");
 });
+test("adds big drawings in batches GitHub will count", { skip }, async () => {
+  const remote = path.join(dir, "remote.git");
+  git(remote, "config", "core.logAllRefUpdates", "always");
+  const head = git(remote, "rev-parse", "main");
+  listRepos();
+  await publish({ ...body, existing: true, days: [["2023-05-05", 1000], ["2023-05-06", 1000]] });
+  const tips = [head, ...git(remote, "reflog", "main", "--format=%H").split("\n").reverse()];
+  assert.deepEqual(tips.slice(1).map((t, i) => git(remote, "rev-list", "--count", `${tips[i]}..${t}`)), ["900", "900", "200"]);
+  git(remote, "update-ref", "refs/heads/main", head);
+});
 test("erases days and leaves the rest", { skip }, async () => {
   const remote = path.join(dir, "remote.git");
   const count = (d) => git(remote, "log", "main", "--format=%ad", "--date=short").split("\n").filter((x) => x === d).length;

@@ -79,6 +79,18 @@ test("adds to an earlier drawing without touching anything else", async () => {
   assert.equal(git(remote, "log", `${head}..main`, "--format=%H", "--", ".github"), "");
   git(remote, "fsck", "--strict");
 });
+test("sends big drawings in batches GitHub will count", async () => {
+  git(remote, "config", "core.logAllRefUpdates", "always");
+  const head = git(remote, "rev-parse", "main"), before = saved();
+  const r = await run(job({ art: place(35), scattered: { "2024-12-20": 2000 } }));
+  assert.equal(r.code, 0);
+  const tips = [head, ...git(remote, "reflog", "main", "--format=%H").split("\n").reverse()];
+  const sizes = tips.slice(1).map((t, i) => Number(git(remote, "rev-list", "--count", `${tips[i]}..${t}`)));
+  assert.ok(sizes.length > 2 && sizes.every((n) => n > 0 && n < 1000), String(sizes));
+  const all = (days) => Object.values(days).reduce((a, b) => a + b, 0);
+  assert.equal(sizes.reduce((a, b) => a + b), all(r.days) - all(before));
+  assert.deepEqual(saved(), r.days);
+});
 test("refuses to erase", async () => {
   const head = git(remote, "rev-parse", "main");
   const r = await run(job({ erase: Object.keys(saved()) }));

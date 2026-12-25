@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { checkDays, checkRepoName, fastImport, readmeFor, README_STARTS } from "../web/core.js";
+import { checkDays, checkRepoName, fastImport, pushTips, readmeFor, README_STARTS } from "../web/core.js";
 
 export class UserError extends Error {}
 
@@ -158,8 +158,10 @@ async function change(name, days, erase, user) {
       catch (e) { if (e instanceof UserError && e.message.startsWith("The pixels")) throw e; }
       return { url: repo.url, login: user.login, repo: name, recounted };
     } else {
+      const head = (await run("git", ["-C", old, "rev-parse", "main"])).trim();
       await run("git", ["-C", old, "fast-import", "--quiet"], { input: fastImport(days, user, readme, "refs/heads/main^0") });
-      await run("git", ["-C", old, ...AUTH, "push", "-q", `${repo.url}.git`, "refs/heads/main:refs/heads/main"]);
+      const made = (await run("git", ["-C", old, "rev-list", "--reverse", "--first-parent", `${head}..main`])).trim().split("\n");
+      for (const id of pushTips(made)) await run("git", ["-C", old, ...AUTH, "push", "-q", `${repo.url}.git`, `${id}:refs/heads/main`]);
     }
     return { url: repo.url, login: user.login, repo: name };
   } catch (e) {

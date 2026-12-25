@@ -425,3 +425,11 @@ export function imageToArt(data, w, h, { rows = 7, maxWidth = 53, invert = false
   }
   return art;
 }
+
+/**
+ * GitHub's graph counts only the newest 1,000 commits of a push to an existing branch, so big
+ * drawings go up in several pushes. Takes commit ids, oldest first, and returns the last of each push.
+ */
+export function pushTips(ids, size = 900) {
+  return ids.filter((_, i) => (i + 1) % size === 0 || i === ids.length - 1);
+}

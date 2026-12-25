@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { checkDays, fastImport, planCommits, readmeFor, SITE } from "../web/core.js";
+import { checkDays, fastImport, planCommits, pushTips, readmeFor, SITE } from "../web/core.js";
 
 /** A problem to explain to the person, as opposed to a bug. */
 export class PaintError extends Error {}
@@ -40,6 +40,7 @@ export async function paint({ cwd, owner, ownerId, job, existing }) {
   const user = { login: owner, id: ownerId };
 
   await git(["fast-import", "--quiet"], fastImport(days, user, readme, head, files));
-  await git(["push", "--quiet", "origin", "refs/heads/main:refs/heads/main"]);
+  const made = (await git(["rev-list", "--reverse", "--first-parent", `${head}..refs/heads/main`])).split("\n");
+  for (const id of pushTips(made)) await git(["push", "--quiet", "origin", `${id}:refs/heads/main`]);
   return plan.total;
 }
